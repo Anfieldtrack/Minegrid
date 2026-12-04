@@ -1,3 +1,4 @@
+import {fitBoard} from './fit.mjs';
 import {sharedScores,sharedStatus,enqueue,sync} from './online.mjs';
 import {Game,presets,recordScore} from './game.mjs';
 const $=id=>document.getElementById(id),store={get(k,f){try{return JSON.parse(localStorage.getItem('minegrid.'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('minegrid.'+k,JSON.stringify(v));return true;}catch{return false;}}};
@@ -8,7 +9,7 @@ function message(text){$('message').textContent=text;}
 function persist(){store.set('game',{data:game.snapshot(),mode,level,registered});}
 function syncControls(){document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));$('difficulty').value=String(level);$('probability').disabled=mode==='race'||game.status!=='playing';$('probability').setAttribute('aria-pressed',String(probOn));$('rescue').disabled=game.disabled||game.status!=='playing';$('rescue').setAttribute('aria-pressed',String(rescueMode));$('undo').disabled=mode==='race'||game.status==='lost'||!game.history.length;$('demo').disabled=mode==='race';$('flagMode').setAttribute('aria-pressed',String(flagMode));$('profile').textContent=username?username+' · 用户':'设置姓名';$('difficulty').querySelector('[value=custom]').disabled=mode==='race';}
 const colors=['','#72b8ff','#5cd3a3','#ff8c88','#b7a1ff','#f5bf69','#68d7dc','#e0e6f0','#aabed2'];
-function render(){syncControls();document.body.classList.toggle('racing',mode==='race');$('mines').textContent=game.total-game.cells.filter(c=>c.flag).length;$('moves').textContent=game.moves;$('rescueState').textContent=game.disabled?'禁用':'可用';const board=$('board');board.style.gridTemplateColumns=`repeat(${game.cols},var(--cell))`;board.style.setProperty('--cell',cellSize+'px');
+function render(){syncControls();fitDesktopBoard();document.body.classList.toggle('racing',mode==='race');$('mines').textContent=game.total-game.cells.filter(c=>c.flag).length;$('moves').textContent=game.moves;$('rescueState').textContent=game.disabled?'禁用':'可用';const board=$('board');board.style.gridTemplateColumns=`repeat(${game.cols},var(--cell))`;board.style.setProperty('--cell',cellSize+'px');
  if(board.children.length!==game.cells.length){board.replaceChildren(...game.cells.map((_,i)=>{const b=document.createElement('button');b.className='cell';b.dataset.index=i;b.type='button';return b;}));}
  for(let i=0;i<game.cells.length;i++){const c=game.cells[i],b=board.children[i],p=prob?.cells?.[i];let text='',cls='cell',color='',bg='';
    if(c.open){cls+=' open';if(c.mine){text='✹';cls+=' mine';}else{text=c.number?String(c.number):'';color=colors[c.number];}}
@@ -79,5 +80,19 @@ $('startPractice').onclick=()=>launchDesktop(false);$('startRace').onclick=()=>l
 $('continueGame').onclick=()=>{document.body.classList.remove('cover-view');fitDesktopBoard();};
 $('homeButton').onclick=()=>{document.body.classList.add('cover-view');sync();};
 $('fullScreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message('浏览器未允许全屏，可以使用 F11。');}};
-function fitDesktopBoard(){if(document.body.classList.contains('cover-view'))return;const available=$('boardScroll').clientWidth-30;cellSize=Math.max(28,Math.min(52,Math.floor(available/game.cols)-2));render();}
+function fitDesktopBoard(){
+ if(document.body.classList.contains('cover-view'))return;
+ const box=$('boardScroll'),board=$('board'),style=getComputedStyle(box);
+ const width=box.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-2;
+ const height=box.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-2;
+ const fit=fitBoard(width,height,game.rows,game.cols);cellSize=fit.cell;
+ board.style.setProperty('--cell',fit.cell+'px');board.style.setProperty('--gap',fit.gap+'px');
+ board.style.setProperty('--stroke',Math.min(1,fit.cell/10)+'px');
+ board.style.gridTemplateRows=`repeat(${game.rows},${fit.cell}px)`;
+ board.style.gridTemplateColumns=`repeat(${game.cols},${fit.cell}px)`;
+}
+new ResizeObserver(fitDesktopBoard).observe($('boardScroll'));
+document.addEventListener('fullscreenchange',fitDesktopBoard);
 addEventListener('resize',fitDesktopBoard);
+
+$('zoomOut').hidden=true;$('zoomIn').hidden=true;document.querySelector('.below span').textContent='自动适配窗口 · 完整棋盘';
