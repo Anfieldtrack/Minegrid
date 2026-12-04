@@ -1,0 +1,8 @@
+GitHub Pages 电脑版网页发布包
+
+进入仓库 Add file > Upload files，将本文件夹中的所有文件上传到仓库根目录，覆盖原同名文件。不要上传 ZIP 本身。
+Settings > Pages：main / (root)。保留原设置即可。等待部署成功后 Ctrl+F5 刷新。
+网址：https://anfieldtrack.github.io/Minegrid/
+
+本包是电脑版布局的浏览器版本：独立首页、首页右侧共同排行榜、独立游戏页面、鼠标右键插旗。使用网页重现电脑版布局，不是直接运行 Windows EXE，也不是原 EasyX 程序逐像素复刻。
+概率、仲裁、竞速及共享排行榜接口已保留。服务器接口已配置为现有 Supabase 项目。

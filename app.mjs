@@ -8,7 +8,7 @@ function message(text){$('message').textContent=text;}
 function persist(){store.set('game',{data:game.snapshot(),mode,level,registered});}
 function syncControls(){document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));$('difficulty').value=String(level);$('probability').disabled=mode==='race'||game.status!=='playing';$('probability').setAttribute('aria-pressed',String(probOn));$('rescue').disabled=game.disabled||game.status!=='playing';$('rescue').setAttribute('aria-pressed',String(rescueMode));$('undo').disabled=mode==='race'||game.status==='lost'||!game.history.length;$('demo').disabled=mode==='race';$('flagMode').setAttribute('aria-pressed',String(flagMode));$('profile').textContent=username?username+' · 用户':'设置姓名';$('difficulty').querySelector('[value=custom]').disabled=mode==='race';}
 const colors=['','#72b8ff','#5cd3a3','#ff8c88','#b7a1ff','#f5bf69','#68d7dc','#e0e6f0','#aabed2'];
-function render(){syncControls();$('mines').textContent=game.total-game.cells.filter(c=>c.flag).length;$('moves').textContent=game.moves;$('rescueState').textContent=game.disabled?'禁用':'可用';const board=$('board');board.style.gridTemplateColumns=`repeat(${game.cols},var(--cell))`;board.style.setProperty('--cell',cellSize+'px');
+function render(){syncControls();document.body.classList.toggle('racing',mode==='race');$('mines').textContent=game.total-game.cells.filter(c=>c.flag).length;$('moves').textContent=game.moves;$('rescueState').textContent=game.disabled?'禁用':'可用';const board=$('board');board.style.gridTemplateColumns=`repeat(${game.cols},var(--cell))`;board.style.setProperty('--cell',cellSize+'px');
  if(board.children.length!==game.cells.length){board.replaceChildren(...game.cells.map((_,i)=>{const b=document.createElement('button');b.className='cell';b.dataset.index=i;b.type='button';return b;}));}
  for(let i=0;i<game.cells.length;i++){const c=game.cells[i],b=board.children[i],p=prob?.cells?.[i];let text='',cls='cell',color='',bg='';
    if(c.open){cls+=' open';if(c.mine){text='✹';cls+=' mine';}else{text=c.number?String(c.number):'';color=colors[c.number];}}
@@ -36,7 +36,7 @@ function afterMove(text=''){revision++;stopJob();prob=null;hint=-1;persist();ren
  else if(game.status==='lost')message('踩雷了，本局结束。爆炸后不能撤销。');
  else {if(text)message(text);if(probOn&&mode!=='race')scheduled=setTimeout(()=>calculate(),120);}
 }
-function start(config=presets[Number(level)]||presets[0]){stopJob();game=new Game(config.rows,config.cols,config.mines);revision++;registered=false;pendingScore=null;probOn=false;prob=null;hint=-1;rescueMode=false;flagMode=false;render();persist();message(mode==='race'?'竞速模式：首次开格开始计时，禁用概率与撤销，保留救援。':'首次点击安全。短按开格，长按约半秒插旗。');}
+function start(config=presets[Number(level)]||presets[0]){stopJob();game=new Game(config.rows,config.cols,config.mines);revision++;registered=false;pendingScore=null;probOn=false;prob=null;hint=-1;rescueMode=false;flagMode=false;render();persist();message(mode==='race'?'竞速模式：首次开格开始计时，禁用概率与撤销，保留救援。':'首次点击安全。左键开格，右键插旗。');}
 function tap(i,long=false){if(long||flagMode){if(game.flag(i))afterMove('标记已更新。');else if(game.status==='ready')message('请先打开第一格。');return;}
  if(rescueMode){rescueMode=false;if(game.cells[i].open){message('请选择未开格申请救援。');render();return;}calculate('rescue',i);return;}if(game.reveal(i))afterMove();}
 let gesture=null;
@@ -45,7 +45,7 @@ document.addEventListener('visibilitychange',cancelGesture);
 $('board').addEventListener('pointerdown',e=>{cancelGesture();if(!e.isPrimary||e.button!==0)return;const b=e.target.closest('[data-index]');if(!b)return;const g={id:e.pointerId,i:Number(b.dataset.index),x:e.clientX,y:e.clientY,start:performance.now(),long:false};g.timer=setTimeout(()=>{if(gesture===g){g.long=true;tap(g.i,true);navigator.vibrate?.(20);}},450);gesture=g;});
 $('board').addEventListener('pointermove',e=>{if(gesture&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>10)cancelGesture();});
 $('board').addEventListener('pointerup',e=>{const g=gesture;if(!g||g.id!==e.pointerId)return;cancelGesture();if(!g.long)tap(g.i,performance.now()-g.start>=450);});
-$('board').addEventListener('pointercancel',cancelGesture);$('boardScroll').addEventListener('scroll',cancelGesture,{passive:true});$('board').addEventListener('contextmenu',e=>e.preventDefault());
+$('board').addEventListener('pointercancel',cancelGesture);$('boardScroll').addEventListener('scroll',cancelGesture,{passive:true});$('board').addEventListener('contextmenu',e=>{e.preventDefault();cancelGesture();const b=e.target.closest('[data-index]');if(b)tap(Number(b.dataset.index),true);});
 $('board').addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('[data-index]');if(b)tap(Number(b.dataset.index));}});
 $('new').onclick=()=>start({rows:game.rows,cols:game.cols,mines:game.total});
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;if(mode==='race'&&level==='custom')level=0;start();});
@@ -53,12 +53,12 @@ $('difficulty').onchange=e=>{if(e.target.value==='custom'){$('customDialog').sho
 $('customForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),rows=Number(f.get('rows')),cols=Number(f.get('cols')),mines=Number(f.get('mines'));if(![rows,cols,mines].every(Number.isInteger)||rows<5||rows>60||cols<5||cols>40||mines<1||mines>=rows*cols){$('customError').textContent='请填写有效范围，至少留一个安全格。';return;}level='custom';$('customDialog').close();start({rows,cols,mines});};
 $('cancelCustom').onclick=()=>{$('customDialog').close();syncControls();};
 $('probability').onclick=()=>{if(mode==='race')return;probOn=!probOn;if(probOn)calculate();else{stopJob();render();message('概率显示已关闭。');}};
-$('rescue').onclick=()=>{rescueMode=!rescueMode;message(rescueMode?'短按要仲裁的未开格。同一未开连通块有遗漏确定格会禁用救援。':'已退出救援选择。');render();};
+$('rescue').onclick=()=>{rescueMode=!rescueMode;message(rescueMode?'左键选择要仲裁的未开格。同一未开连通块有遗漏确定格会禁用救援。':'已退出救援选择。');render();};
 $('flagMode').onclick=()=>{flagMode=!flagMode;rescueMode=false;render();message(flagMode?'插旗模式：短按即可插旗，再点按钮可关闭。':'已恢复短按开格、长按插旗。');};
 $('undo').onclick=()=>{if(mode!=='race'&&game.undo())afterMove('已撤销；救援处罚不会撤销。');};
 $('zoomIn').onclick=()=>{cellSize=Math.min(64,cellSize+4);render();};$('zoomOut').onclick=()=>{cellSize=Math.max(28,cellSize-4);render();};
 function drawScores(){$('onlineStatus').textContent=sharedStatus;const list=sharedScores.filter(s=>s.level===Number($('rankLevel').value)).sort((a,b)=>a.ms-b.ms),pages=Math.max(1,Math.ceil(list.length/10));page=Math.max(0,Math.min(page,pages-1));$('scores').replaceChildren();list.slice(page*10,page*10+10).forEach((s,i)=>{const li=document.createElement('li'),n=document.createElement('b'),name=document.createElement('span'),value=document.createElement('span'),small=document.createElement('small');n.textContent=String(page*10+i+1);name.className='name';name.textContent=s.name;value.textContent=(s.ms/1000).toFixed(2)+'s';small.textContent='救援 '+s.rescues+' 次';value.append(small);li.append(n,name,value);$('scores').append(li);});if(!list.length){const li=document.createElement('li');li.textContent='暂无共同榜数据；离线成绩保存在本机。';$('scores').append(li);}$('page').textContent=`${page+1} / ${pages}`;$('prev').disabled=page===0;$('next').disabled=page===pages-1;}
-$('rank').onclick=()=>{sync();$('leaderboard').scrollIntoView({behavior:'smooth'});};$('rankLevel').onchange=()=>{page=0;drawScores();};$('prev').onclick=()=>{page--;drawScores();};$('next').onclick=()=>{page++;drawScores();};
+$('rank').onclick=()=>{document.body.classList.add('cover-view');sync();$('leaderboard').scrollIntoView({behavior:'smooth'});};$('rankLevel').onchange=()=>{page=0;drawScores();};$('prev').onclick=()=>{page--;drawScores();};$('next').onclick=()=>{page++;drawScores();};
 function openName(win=false){$('nameTitle').textContent=win?'竞速完成 · 登记姓名':'本机用户';$('playerName').value=username;$('nameDialog').showModal();setTimeout(()=>$('playerName').focus(),50);}
 $('profile').onclick=()=>openName();$('nameForm').onsubmit=e=>{e.preventDefault();const name=$('playerName').value.trim();if(!name)return;username=name;store.set('name',name);$('nameDialog').close();if(pendingScore)saveScore();render();};$('cancelName').onclick=()=>{$('nameDialog').close();message(pendingScore?'成绩尚未登记，可点击“设置姓名”继续。':'已取消修改用户名。');};
 function saveScore(){enqueue({...pendingScore,name:username});scores=recordScore(scores,{...pendingScore,name:username});store.set('scores',scores);pendingScore=null;registered=true;persist();$('rankLevel').value=String(level);drawScores();}
@@ -67,7 +67,17 @@ $('demo').onclick=()=>{if(mode==='race')return;start({rows:5,cols:5,mines:3});le
 function celebrate(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const canvas=$('fireworks'),dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);const begin=performance.now();function frame(now){const t=(now-begin)/1000;ctx.clearRect(0,0,w,h);if(t>3)return;for(let burst=0;burst<5;burst++){const age=t-burst*.35;if(age<0||age>1.3)continue;ctx.fillStyle=['#ffcc70','#7aebf0','#ff667d'][burst%3];ctx.globalAlpha=1-age/1.3;for(let ray=0;ray<25;ray++){const a=ray*Math.PI*2/25,x=w*(.2+(burst%3)*.3)+Math.cos(a)*age*100,y=h*(.2+(burst%2)*.2)+Math.sin(a)*age*100+age*age*40;ctx.fillRect(x,y,3,3);}}requestAnimationFrame(frame);}requestAnimationFrame(frame);}
 setInterval(()=>{$('time').textContent=((game.status==='playing'?Date.now()-game.start:game.elapsed)/1000).toFixed(1)+'s';},100);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-drawScores();render();if(old)message('已恢复本机局面。短按开格，长按插旗。');
+drawScores();render();if(old)message('已恢复本机局面。左键开格，右键插旗。');
 if(mode==='race'&&game.status==='won'&&!registered){pendingScore={level,ms:Math.max(1,game.elapsed),rescues:game.rescues};if(username)saveScore();else openName(true);}
 
 addEventListener('minegrid-online',drawScores);sync();
+
+let homePreset=0;
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{homePreset=Number(b.dataset.preset);document.querySelectorAll('[data-preset]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));});
+function launchDesktop(race){mode=race?'race':'normal';level=homePreset;start();document.body.classList.remove('cover-view');fitDesktopBoard();}
+$('startPractice').onclick=()=>launchDesktop(false);$('startRace').onclick=()=>launchDesktop(true);
+$('continueGame').onclick=()=>{document.body.classList.remove('cover-view');fitDesktopBoard();};
+$('homeButton').onclick=()=>{document.body.classList.add('cover-view');sync();};
+$('fullScreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message('浏览器未允许全屏，可以使用 F11。');}};
+function fitDesktopBoard(){if(document.body.classList.contains('cover-view'))return;const available=$('boardScroll').clientWidth-30;cellSize=Math.max(28,Math.min(52,Math.floor(available/game.cols)-2));render();}
+addEventListener('resize',fitDesktopBoard);
