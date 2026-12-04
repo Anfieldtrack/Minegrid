@@ -5,11 +5,12 @@ const $=id=>document.getElementById(id),store={get(k,f){try{return JSON.parse(lo
 let game=new Game(),mode='normal',level=0,revision=0,probOn=false,prob=null,rescueMode=false,flagMode=false,hint=-1,worker=null,scheduled=0,busy=false,job=0,page=0,cellSize=36;
 let username=store.get('name',''),scores=store.get('scores',[]),pendingScore=null,registered=false;
 const old=store.get('game',null);if(old?.data && old.data.cells?.length===old.data.rows*old.data.cols){try{game=new Game(old.data.rows,old.data.cols,old.data.total);Object.assign(game,old.data);game.history=[];mode=old.mode==='race'?'race':'normal';level=old.level;registered=!!old.registered;}catch{}}
-function message(text){$('message').textContent=text;}
+let messageTimer;
+function message(text){$('message').textContent=text;$('message').hidden=false;clearTimeout(messageTimer);messageTimer=setTimeout(()=>$('message').hidden=true,6500);}
 function persist(){store.set('game',{data:game.snapshot(),mode,level,registered});}
-function syncControls(){document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));$('difficulty').value=String(level);$('probability').disabled=mode==='race'||game.status!=='playing';$('probability').setAttribute('aria-pressed',String(probOn));$('rescue').disabled=game.disabled||game.status!=='playing';$('rescue').setAttribute('aria-pressed',String(rescueMode));$('undo').disabled=mode==='race'||game.status==='lost'||!game.history.length;$('demo').disabled=mode==='race';$('flagMode').setAttribute('aria-pressed',String(flagMode));$('profile').textContent=username?username+' · 用户':'设置姓名';$('difficulty').querySelector('[value=custom]').disabled=mode==='race';}
+function syncControls(){$('playMode').value=mode;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));$('difficulty').value=String(level);$('probability').disabled=mode==='race'||game.status!=='playing';$('probability').setAttribute('aria-pressed',String(probOn));$('rescue').disabled=game.disabled||game.status!=='playing';$('rescue').setAttribute('aria-pressed',String(rescueMode));$('undo').disabled=mode==='race'||game.status==='lost'||!game.history.length;$('demo').disabled=mode==='race';$('flagMode').setAttribute('aria-pressed',String(flagMode));$('profile').textContent=username?username+' · 用户':'设置姓名';$('difficulty').querySelector('[value=custom]').disabled=mode==='race';}
 const colors=['','#72b8ff','#5cd3a3','#ff8c88','#b7a1ff','#f5bf69','#68d7dc','#e0e6f0','#aabed2'];
-function render(){syncControls();fitDesktopBoard();document.body.classList.toggle('racing',mode==='race');$('mines').textContent=game.total-game.cells.filter(c=>c.flag).length;$('moves').textContent=game.moves;$('rescueState').textContent=game.disabled?'禁用':'可用';const board=$('board');board.style.gridTemplateColumns=`repeat(${game.cols},var(--cell))`;board.style.setProperty('--cell',cellSize+'px');
+function render(){syncControls();fitDesktopBoard();document.body.classList.toggle('racing',mode==='race');$('mines').textContent=game.total-game.cells.filter(c=>c.flag).length;$('moves').textContent=game.moves;$('rescueState').textContent=game.disabled?'禁用':'可用';const board=$('board');board.style.gridTemplateColumns=`repeat(${game.cols},minmax(0,1fr))`;board.style.setProperty('--cell',cellSize+'px');
  if(board.children.length!==game.cells.length){board.replaceChildren(...game.cells.map((_,i)=>{const b=document.createElement('button');b.className='cell';b.dataset.index=i;b.type='button';return b;}));}
  for(let i=0;i<game.cells.length;i++){const c=game.cells[i],b=board.children[i],p=prob?.cells?.[i];let text='',cls='cell',color='',bg='';
    if(c.open){cls+=' open';if(c.mine){text='✹';cls+=' mine';}else{text=c.number?String(c.number):'';color=colors[c.number];}}
@@ -83,16 +84,30 @@ $('fullScreen').onclick=async()=>{try{if(document.fullscreenElement)await docume
 function fitDesktopBoard(){
  if(document.body.classList.contains('cover-view'))return;
  const box=$('boardScroll'),board=$('board'),style=getComputedStyle(box);
- const width=box.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-2;
- const height=box.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-2;
+ const width=box.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+ const height=box.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
  const fit=fitBoard(width,height,game.rows,game.cols);cellSize=fit.cell;
  board.style.setProperty('--cell',fit.cell+'px');board.style.setProperty('--gap',fit.gap+'px');
  board.style.setProperty('--stroke',Math.min(1,fit.cell/10)+'px');
- board.style.gridTemplateRows=`repeat(${game.rows},${fit.cell}px)`;
- board.style.gridTemplateColumns=`repeat(${game.cols},${fit.cell}px)`;
+ board.style.gridTemplateRows=`repeat(${game.rows},minmax(0,1fr))`;
+ board.style.gridTemplateColumns=`repeat(${game.cols},minmax(0,1fr))`;
 }
 new ResizeObserver(fitDesktopBoard).observe($('boardScroll'));
 document.addEventListener('fullscreenchange',fitDesktopBoard);
 addEventListener('resize',fitDesktopBoard);
 
 $('zoomOut').hidden=true;$('zoomIn').hidden=true;document.querySelector('.below span').textContent='自动适配窗口 · 完整棋盘';
+
+// Keep the existing controls and event handlers; only change their placement.
+const toolbar=$('playControls'),more=$('moreMenu');
+for(const id of ['difficulty','new','probability','rescue','undo','rank'])toolbar.insertBefore($(id),more);
+$('difficulty').setAttribute('aria-label','棋盘难度');
+$('new').textContent='重开';$('rescue').textContent='救援';
+for(const id of ['flagMode','demo','installHelp'])$('morePanel').append($(id));
+const rescueInfo=document.createElement('div');rescueInfo.append('救援资格：',$('rescueState'));$('morePanel').append(rescueInfo);
+for(const [id,label] of [['mines','雷 '],['time',''],['moves','步 ']]){const span=document.createElement('span');span.append(label,$(id));$('compactStats').append(span);}
+$('playMode').onchange=()=>document.querySelector('[data-mode="'+$('playMode').value+'"]').click();
+$('morePanel').addEventListener('click',e=>{if(e.target.closest('button'))more.open=false;});
+document.addEventListener('pointerdown',e=>{if(!more.contains(e.target))more.open=false;});
+$('message').hidden=true;
+fitDesktopBoard();
