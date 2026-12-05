@@ -66,3 +66,7 @@ body:not(.cover-view) #message{position:fixed;z-index:25;top:58px;left:50%;trans
 #message[hidden]{display:none!important}
 @media(max-width:1150px){body:not(.cover-view) header.desktop-header{gap:4px;padding:4px}body:not(.cover-view) header button,body:not(.cover-view) header select,body:not(.cover-view) summary{font-size:12px;padding:3px 5px}body:not(.cover-view) #difficulty{width:151px}body:not(.cover-view) #playControls{gap:4px}body:not(.cover-view) #compactStats{gap:6px;font-size:11px}#compactStats b{font-size:14px}body:not(.cover-view) #profile{max-width:80px}}
 @media(max-width:850px){body:not(.cover-view) .brand b,body:not(.cover-view) #compactStats,body:not(.cover-view) #profile{display:none}body:not(.cover-view) .brand img{width:20px}body:not(.cover-view) #difficulty{width:130px}}
+
+body:not(.cover-view) #boardScroll{display:flex;align-items:center;justify-content:center}
+body:not(.cover-view) #board{flex:none}
+.home-credit{text-align:center;margin:20px 0 0;color:#b4c9d9;letter-spacing:1px}.home-credit{display:none}.cover-view .home-credit{display:block}

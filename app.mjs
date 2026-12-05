@@ -87,6 +87,7 @@ function fitDesktopBoard(){
  const width=box.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
  const height=box.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
  const fit=fitBoard(width,height,game.rows,game.cols);cellSize=fit.cell;
+ board.style.width=fit.width+'px';board.style.height=fit.height+'px';
  board.style.setProperty('--cell',fit.cell+'px');board.style.setProperty('--gap',fit.gap+'px');
  board.style.setProperty('--stroke',Math.min(1,fit.cell/10)+'px');
  board.style.gridTemplateRows=`repeat(${game.rows},minmax(0,1fr))`;

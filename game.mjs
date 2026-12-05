@@ -1,3 +1,4 @@
+import {uniqueScores} from './scores.mjs';
 export const presets=[{rows:9,cols:9,mines:10},{rows:16,cols:16,mines:40},{rows:16,cols:30,mines:99}];
 export class Game {
  constructor(rows=9,cols=9,mines=10){if(rows<5||rows>60||cols<5||cols>40||mines<1||mines>=rows*cols)throw Error('参数无效');this.rows=rows;this.cols=cols;this.total=mines;this.cells=Array.from({length:rows*cols},()=>({mine:false,open:false,flag:false,number:0}));this.status='ready';this.moves=0;this.start=0;this.elapsed=0;this.disabled=false;this.rescues=0;this.history=[];}
@@ -14,4 +15,4 @@ export class Game {
  rescue(i){if(this.status!=='playing'||this.disabled)return false;let target=i;if(this.cells[target].mine||this.cells[target].open)target=this.cells.findIndex(c=>!c.mine&&!c.open);if(target<0)return false;this.push();this.cells[target].flag=false;this.flood(target);this.moves++;this.rescues++;this.finish();return target;}
  view(){return {rows:this.rows,cols:this.cols,total:this.total,cells:this.cells.map(c=>({open:c.open,flag:c.flag,number:c.open?c.number:0}))};}
 }
-export function recordScore(scores,entry){const old=scores.find(s=>s.name===entry.name&&s.level===entry.level);if(!old)scores.push(entry);else if(entry.ms<old.ms||(entry.ms===old.ms&&entry.rescues<old.rescues))Object.assign(old,entry);return scores;}
+export function recordScore(scores,entry){return uniqueScores([...scores,entry]);}
